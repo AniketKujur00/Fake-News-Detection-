@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Fake News Detector</title>
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <style>
+        body { margin: 50px; background-color: #f7f7f7; }
+        .container { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 0 10px #ccc; max-width: 800px; }
+        textarea { resize: none; }
+        #charCount, #sentiment { font-size: 14px; color: gray; }
+
+        /* Gauge styles */
+        .gauge-container { width: 300px; height: 150px; margin: auto; position: relative; }
+        .gauge { width: 100%; height: 100%; border-top-left-radius: 150px; border-top-right-radius: 150px; background: #eee; border: 2px solid #ccc; position: relative; }
+        .gauge .pointer { width: 4px; height: 75px; background: black; position: absolute; bottom: 0; left: 50%; transform-origin: bottom center; transform: rotate(-90deg); transition: transform 1s ease-in-out, background 0.5s; }
+        .gauge .labels { position: absolute; width: 100%; top: 100%; display: flex; justify-content: space-between; font-weight: bold; padding: 0 5px; color: #555; }
+        .gauge .arc { position: absolute; width: 100%; height: 100%; border-top-left-radius: 150px; border-top-right-radius: 150px; clip: rect(0, 300px, 150px, 150px); background: linear-gradient(to right, red, yellow, green); }
+
+        /* Result container */
+        #result-container { text-align: center; margin-top: 20px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2 class="text-center mb-4">Fake News Prediction App</h2>
+
+    <div class="form-group">
+        <label for="category">News Category (optional):</label>
+        <select class="form-control" id="category">
+            <option value="">Select category</option>
+            <option value="Politics">Politics</option>
+            <option value="Sports">Sports</option>
+            <option value="Entertainment">Entertainment</option>
+            <option value="Technology">Technology</option>
+            <option value="Other">Other</option>
+        </select>
+    </div>
+
+    <div class="form-group">
+        <label for="news">Enter News:</label>
+        <textarea id="news" rows="6" placeholder="Enter news here" class="form-control"
+                  oninput="updateCharCount(); analyzeSentiment(); livePredict();"></textarea>
+        <div class="d-flex justify-content-between mt-1">
+            <span id="charCount">0 characters</span>
+            <span id="sentiment">Sentiment: Neutral</span>
+        </div>
+    </div>
+
+    <div id="result-container" style="display:none;">
+        <strong>Prediction: </strong><span id="prediction-text"></span><br>
+        <strong>Confidence: </strong><span id="confidence-text"></span>%<br>
+
+        <!-- Gauge -->
+        <div class="gauge-container mt-3">
+            <div class="gauge">
+                <div class="arc"></div>
+                <div class="pointer" id="pointer"></div>
+                <div class="labels">
+                    <span>FAKE</span>
+                    <span>REAL</span>
+                </div>
+            </div>
+        </div>
+
+        <button class="btn btn-light btn-sm mt-3" onclick="copyResult()">📋 Copy</button>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+function updateCharCount() {
+    let count = document.getElementById('news').value.length;
+    document.getElementById('charCount').innerText = count + ' characters';
+}
+
+function analyzeSentiment() {
+    const text = document.getElementById('news').value.toLowerCase();
+    let score = 0;
+    const positiveWords = ['good','great','win','success','happy','improve','boost','safe','effective','celebrate'];
+    const negativeWords = ['bad','fail','loss','danger','risk','fake','scam','alert','wrong','crash'];
+    positiveWords.forEach(word => { if(text.includes(word)) score += 1; });
+    negativeWords.forEach(word => { if(text.includes(word)) score -= 1; });
+    let sentiment = 'Neutral';
+    if(score > 0) sentiment = 'Positive';
+    else if(score < 0) sentiment = 'Negative';
+    document.getElementById('sentiment').innerText = 'Sentiment: ' + sentiment;
+}
+
+function livePredict() {
+    const newsText = document.getElementById('news').value;
+    const category = document.getElementById('category').value;
+
+    if(newsText.length === 0) {
+        document.getElementById('result-container').style.display = 'none';
+        return;
+    }
+
+    $.ajax({
+        url: '/predict',
+        type: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify({ news: newsText, category: category }),
+        success: function(response) {
+            document.getElementById('result-container').style.display = 'block';
+            document.getElementById('prediction-text').innerText = response.result;
+            document.getElementById('confidence-text').innerText = response.confidence;
+
+            // Update pointer
+            const pointer = document.getElementById('pointer');
+            const angle = -90 + (response.confidence * 180 / 100); // -90 to +90
+            pointer.style.transform = `rotate(${angle}deg)`;
+
+            // Pointer color: red for FAKE, green for REAL
+            pointer.style.background = response.result.includes('REAL') ? 'green' : 'red';
+        }
+    });
+}
+
+function copyResult() {
+    const text = document.querySelector('#result-container').innerText;
+    navigator.clipboard.writeText(text).then(() => { alert('Result copied to clipboard!'); });
+}
+</script>
+</body>
+</html>
